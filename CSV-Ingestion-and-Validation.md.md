@@ -14,32 +14,17 @@
 
 Implementation: `services/well_inventory_csv.py` and `schemas/well_inventory.py`
 
-**What it does:**
+The well inventory importer reads a CSV, validates each row against the `WellInventoryRow` schema, and persists a well along with its location, contacts, field event, status history, notes, and an optional groundwater-level observation — all in a single outer transaction with per-row savepoints. Validation is best-effort: one bad row does not abort the rest of the file.
 
-- Reads a CSV with `csv.DictReader`
-- Rejects empty files and files over 2000 rows
-- Requires comma delimiters; rejects duplicate headers
-- Validates each row with the `WellInventoryRow` schema
-- Groups imports by project
-- Uses nested transactions so one bad row does not invalidate the whole file (best-effort per row)
+**Key behaviors at a glance:**
 
-**Validation rules:**
+- File limit: 2000 rows, comma-delimited, no duplicate headers
+- Required fields: `project`, `well_name_point_id`, `date_time`, `field_staff`, `utm_easting`, `utm_northing`, `utm_zone`
+- Coordinates are transformed from UTM (zone `12N` or `13N`) to WGS84
+- `well_name_point_id` auto-generates when blank or a placeholder token is provided
+- Rerun behavior is **skip existing**, not update — re-importing does not backfill already-imported rows
 
-| Field | Rule |
-|---|---|
-| UTM zone | Must be `12N` or `13N` |
-| Coordinates | Must resolve to New Mexico bounds |
-| Phone | Normalized and validated |
-| Email | Format validated |
-| Postal codes / state abbreviations | Validated |
-| Contact cross-field requirements | Enforced |
-| Water-level timestamps | Required when `depth_to_water_ft` is present |
-
-**Behavioral notes:**
-
-- Placeholder well IDs such as `WL-XXXX` or blank IDs trigger auto-generated IDs
-- Release status is inferred from `public_availability_acknowledgement`
-- Location coordinates are transformed from UTM to WGS84
+For full field mapping, transaction semantics, validation rules, lexicon considerations, and known gaps, see **[Well Inventory Import Reference](Well-Inventory-Import-Reference.md)**.
 
 ---
 
