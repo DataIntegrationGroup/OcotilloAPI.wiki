@@ -9,8 +9,6 @@ The `transfers/` package migrates legacy NM_Aquifer and related source data into
 ## Main Entry Point
 
 ```bash
-source .venv/bin/activate
-set -a; source .env; set +a
 python -m transfers.transfer
 ```
 
