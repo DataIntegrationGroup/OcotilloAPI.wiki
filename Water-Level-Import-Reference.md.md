@@ -1,6 +1,6 @@
 # Water Level Import Reference
  
-This page documents the groundwater-level CSV bulk-upload feature in detail: the import workflow, transaction model, field mappings, validation rules, and operational notes.
+This page documents the water-level CSV bulk-upload feature in detail: the import workflow, transaction model, field mappings, validation rules, and operational notes.
  
 For a broader overview of all CSV import surfaces, see [CSV Ingestion and Validation](CSV-Ingestion-and-Validation.md). To compare this importer with the well inventory importer, see [Well Inventory Import Reference](Well-Inventory-Import-Reference.md).
  
