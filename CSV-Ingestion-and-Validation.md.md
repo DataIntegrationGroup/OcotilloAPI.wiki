@@ -42,7 +42,7 @@ The groundwater-level importer validates each row against the `WaterLevelCsvRow`
 - Partial success is supported via per-row savepoints
 - All imported samples are assigned `sample_matrix = groundwater` and `qc_type = Normal`
 
-For full field mapping, alias tables, transaction semantics, and known gaps, see **[Water Level Bulk Upload Reference](Water-Level-Bulk-Upload-Reference.md)**.
+For full field mapping, alias tables, transaction semantics, and known gaps, see **[Water Level Import Reference](Water-Level-Import-Reference.md)**.
 
 ---
 
