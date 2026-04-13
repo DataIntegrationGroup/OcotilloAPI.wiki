@@ -49,5 +49,3 @@ For full field mapping, alias tables, transaction semantics, and known gaps, see
 ## Gaps and Uncertainties
 
 > A commented-out `api/well_inventory.py` exists in the repo but is not part of the registered API surface. The active well inventory workflow is CLI-first.
-
-> The water-level bulk upload stores "level status" and "data quality" in notes text rather than mapping values into dedicated structured columns. If downstream consumers depend on those semantics, confirm whether the current behavior is intentional.
