@@ -28,27 +28,21 @@ For full field mapping, transaction semantics, validation rules, lexicon conside
 
 ---
 
-## Groundwater Level Bulk Upload
+## Groundwater Level (Water Level) Import
 
 Implementation: `services/water_level_csv.py`
 
-**What it does:**
+The groundwater-level importer validates each row against the `WaterLevelCsvRow` schema and links measurements to existing wells — it does not create wells, locations, contacts, or notes. Records are created or updated using a deterministic sample identity key, so reruns update existing observations rather than skipping them.
 
-- Normalizes header aliases
-- Validates required columns and rows with `WaterLevelCsvRow`
-- Confirms each `well_name_point_id` exists in the database
-- Creates `FieldEvent`, `FieldActivity`, `Sample`, and `Observation` rows
+**Key behaviors at a glance:**
 
-**Validation rules:**
+- Required fields: `well_name_point_id`, `field_event_date_time`, `field_staff`, `water_level_date_time`, `measuring_person`, `sample_method`
+- At least one of `depth_to_water_ft` or `level_status` must be present per row
+- Rerun behavior is **update existing**, not skip — re-uploading corrects records in place
+- Partial success is supported via per-row savepoints
+- All imported samples are assigned `sample_matrix = groundwater` and `qc_type = Normal`
 
-- Required fields: staff, well, event timestamps, sampler, method, MP height, level status, depth, data quality
-- Sample method values normalized through an alias map
-- Sampler, level status, and data quality validated against allow-lists in code
-- The groundwater-level `Parameter` row must already exist
-
-**Behavioral note:**
-
-> This flow is **all-or-nothing** for the file. If validation errors occur, the session is rolled back — in contrast to the well inventory import, which is best-effort per row.
+For full field mapping, alias tables, transaction semantics, and known gaps, see **[Water Level Bulk Upload Reference](Water-Level-Bulk-Upload-Reference.md)**.
 
 ---
 
