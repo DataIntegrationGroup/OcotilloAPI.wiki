@@ -29,8 +29,7 @@ Welcome to the internal engineering documentation hub for OcotilloAPI. This wiki
 - [Legacy Transfer Pipeline](Legacy-Transfer-Pipeline.md) — NM_Aquifer migration orchestration, environment toggles, performance guidance
 - [CSV Ingestion and Validation](CSV-Ingestion-and-Validation.md) — well inventory and groundwater level bulk import flows
 - [Well Inventory Import Reference](Well-Inventory-Import-Reference.md) — full field mapping, transaction model, validation rules, and known gaps
-- [Water Level Import Reference](Water-Level-Import-Reference.md) — field mapping, alias tables, idempotency semantics, and known gaps
-
+- [Water Level Import Reference](Water-Level-Import-Reference.md) — full field mapping, transaction model, validation rules, and known gaps
 ### Process & Workflow Guides
 - [Deployment and Operations](Deployment-and-Operations.md) — CI/CD pipeline, App Engine hosting, pygeoapi ops, observability, troubleshooting
 - [Testing and Quality](Testing-and-Quality.md) — test layout, BDD, CI jobs, formatting and linting
