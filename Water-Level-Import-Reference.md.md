@@ -19,6 +19,10 @@ The importer reads a CSV file, validates each row, finds an existing well by nam
 - `field_activity`
 - `sample`
 - `observation`
+- `field_event_participant` for non-empty staff columns
+- `contact` records for staff names when no matching `name + organization` row already exists
+
+It also links each imported groundwater-level sample to the structured participant who matches `measuring_person`.
 
 It does not create new wells.
 
@@ -100,7 +104,10 @@ For each valid row, the importer:
  
 1. Builds a sample name using a fixed pattern: `<well.name>-WL-<UTC YYYYMMDDHHMM>`.
 2. Checks for an existing groundwater-level sample for that well with the same sample name.
-3. Creates or updates records in `field_event`, `field_activity`, `sample`, and `observation`. Records are created if no match exists and updated if one does.
+3. Normalizes `field_staff`, `field_staff_2`, and `field_staff_3` into an ordered participant list without changing the CSV input shape.
+4. Creates or updates records in `field_event`, `field_activity`, `sample`, and `observation`. Records are created if no match exists and updated if one does.
+5. Creates or reuses structured participant data for each non-empty staff value.
+6. Sets `sample.field_event_participant_id` to the unique participant matching `measuring_person`. 
 
 The groundwater-level `Parameter` is looked up once per file. If no matching parameter exists, the importer creates one with:
  
@@ -114,6 +121,8 @@ Every imported sample is stored with:
 - `qc_type = Normal`.
 
 Well lookups are cached during the run, so repeated rows for the same well do not repeat the database query.
+
+If `measuring_person` cannot be matched to exactly one participant for the field event, the importer rejects that row with a human-readable row error.
 
 ---
 
@@ -164,6 +173,8 @@ When a matching sample is found:
 - The existing `Sample` record is reused
 - The linked `FieldEvent` date and notes are updated
 - `FieldActivity.notes` is updated
+- Structured participants are created or reused idempotently for the imported staff names
+- `sample.field_event_participant_id` is set or updated to the unique participant matching `measuring_person`
 - The groundwater-level `Observation` is updated if it exists
 - If the sample exists but has no groundwater-level observation, a new one is created without affecting other observations on that sample
  
@@ -176,13 +187,13 @@ If two rows in the same file share the same well and measurement time (after UTC
 |:---|:---|:---|:---|:---|:---|
 | `well_name_point_id` | `well_name_point_id` | `thing` | `name` | Required. Must resolve to exactly one water well. | Lookup only — no well record is created or modified. |
 | `field_event_date_time` | `field_event_date_time` | `field_event` | `event_date` | Required. ISO 8601 datetime. Timestamps without a timezone are assumed `America/Denver`, converted to UTC. | Sets or updates the field-event timestamp. |
-| `field_staff` | `field_staff` | `field_event` | `notes` | Required. Free text. | Stored as `Field staff: <value>`. |
-| `field_staff_2` | `field_staff_2` | none | none | Optional. Blank → `None`. | Used only to validate `measuring_person`. Not saved to the database. |
-| `field_staff_3` | `field_staff_3` | none | none | Optional. Blank → `None`. | Used only to validate `measuring_person`. Not saved to the database. |
+| `field_staff` | `field_staff` | `contact`, `field_event_participant` | `name`, `participant_role` | Normalized with additional staff fields into an ordered participant list. | Resolves or creates a `Contact` for the staff name and creates or reuses a `FieldEventParticipant` with role `Lead`. |
+| `field_staff_2` | `field_staff_2` | `contact`, `field_event_participant` | `name`, `participant_role` | Optional. Blank → `None`. | Resolves or creates a `Contact` and creates or reuses a `FieldEventParticipant` with role `Participant`. |
+| `field_staff_3` | `field_staff_3` | none | none | Optional. Blank → `None`. | Resolves or creates a `Contact` and creates or reuses a `FieldEventParticipant` with role `Participant`. |
 | `water_level_date_time` / `measurement_date_time` | `water_level_date_time` | `sample` | `sample_date` | Required. Alias via `measurement_date_time`. Timestamps without a timezone are assumed `America/Denver`, converted to UTC. | Sets or updates the sample timestamp. |
 | `water_level_date_time` / `measurement_date_time` | `water_level_date_time` | `sample` | `sample_name` | Same processing as above. | Derives `<well>-WL-<UTC YYYYMMDDHHMM>`. |
 | `water_level_date_time` / `measurement_date_time` | `water_level_date_time` | `observation` | `observation_datetime` | Same processing as above. | Sets or updates the observation timestamp. |
-| `measuring_person` / `sampler` | `measuring_person` | `field_activity` | `notes` | Required. Must match one of `field_staff`, `field_staff_2`, or `field_staff_3`. Alias via `sampler`. | Stored as `Sampler: <value>`. |
+| `measuring_person` / `sampler` | `measuring_person` | `sample` | `field_event_participant_id` | Required. Must match one of `field_staff`, `field_staff_2`, or `field_staff_3`. Alias via `sampler`. | Links the sample to the unique structured participant matching the measuring person. |
 | `sample_method` | `sample_method` | `sample` | `sample_method` | Required. Must be one of the allowed values (see below). Case-insensitive. Short aliases accepted (see below). | Sets or updates the sample method. |
 | `sample_method` | `sample_method` | `sample` | `sample_matrix` | n/a | Always stored as `groundwater`. |
 | `sample_method` | `sample_method` | `sample` | `qc_type` | n/a | Always stored as `Normal`. |
@@ -191,15 +202,13 @@ If two rows in the same file share the same well and measurement time (after UTC
 | `depth_to_water_ft` | `depth_to_water_ft` | `observation` | `unit` | n/a | Always stored as `ft`. |
 | `level_status` | `level_status` | `observation` | `groundwater_level_reason` | Required when `depth_to_water_ft` is blank. Must be one of the allowed values; short aliases accepted (see below). | Stored in a structured column, not as notes text. |
 | `data_quality` | `data_quality` | `observation` | `nma_data_quality` | Optional. Must be one of the allowed values. | Stored in a structured column, not as notes text. |
-| `water_level_notes` | `water_level_notes` | `field_event` | `notes` | Optional. Blank → `None`. | Appended to field-event notes as `Field staff: ... \| <notes>`. |
+| `water_level_notes` | `water_level_notes` | `field_event` | `notes` | Optional. Blank → `None`. | Stored as the field-event freeform notes only. Staff names are not written into note text. |
 | `water_level_notes` | `water_level_notes` | `sample` | `notes` | Optional. Blank → `None`. | Stored on the sample. |
 | `water_level_notes` | `water_level_notes` | `observation` | `notes` | Optional. Blank → `None`. | Stored on the observation. |
  
 The `parameter` table is also updated indirectly (see [Record creation and update](#record-creation-and-update)).
  
-Tables **not** written by this workflow: `field_event_participant`, `contact`, `note`. Staff and sampler values are stored only as note strings on `field_event` and `field_activity`.
-
-The importer also does not set `sample.field_event_participant_id`, so imported samples are not linked to a structured participant record.
+Tables **not** written by this workflow: `note`. The importer uses table note/notes columns, but it does not create rows in the polymorphic `note` table.
 
 
 --- 
@@ -245,6 +254,7 @@ The importer also does not set `sample.field_event_participant_id`, so imported 
  
 - At least one of `depth_to_water_ft` or `level_status` must be present per row
 - `measuring_person` must match one of `field_staff`, `field_staff_2`, or `field_staff_3`
+- `measuring_person` must resolve to exactly one structured participant for the field event; duplicate matching staff names on the same row cause the row to fail
 - `depth_to_water_ft` must be `>= 0` when present — negative values are rejected
 
 ### Well lookup
@@ -306,18 +316,17 @@ Both warnings and errors are reported in the same `validation_errors` array.
 | Rerun behavior | Updates existing records | Skips existing records |
 | Transaction model | Best-effort per row (savepoints) | Best-effort per row (savepoints) |
 | Creates wells or locations | No — links to existing wells only | Yes |
-| Creates contacts or notes | No | Yes |
-| Structured field participants | No. Stores staff and sampler only in notes and does not set `sample.field_event_participant_id`. | Yes for `field_event_participant` rows during well inventory import. |
+| Creates contacts or notes | Reuses or creates `contact` rows for staff names. Does not create rows in the polymorphic `note` table. | Creates contacts and note-backed well metadata. |
+| Structured field participants | Yes. Creates or reuses `field_event_participant` rows and sets `sample.field_event_participant_id` when `measuring_person` resolves uniquely. | Yes for `field_event_participant` rows during well inventory import, but does not currently set `sample.field_event_participant_id` on the groundwater-level sample it creates. |
 | BOM support | No | Yes (`utf-8-sig`) |
 | Row count limit | None | 2,000 |
 | `level_status` / `data_quality` storage | Structured columns | Notes text |
 
-Future importer updates should prioritize structured participant creation and `sample.field_event_participant_id` mapping to ensure data consistency across the UI and reporting layers.
 
 ## Known Gaps
 
 - The importer assumes measurements are depth-to-water values.
 - Elevation-based and pressure-transducer bulk uploads are not supported through this flow.
 - The bulk upload can create or update records, but it cannot delete them.
-- The importer does not create `field_event_participant` rows or set `sample.field_event_participant_id`, so reporting and UI payloads cannot rely on structured participant data for imported water-level records.
+- The CSV/schema contract still supports only three staff columns (`field_staff`, `field_staff_2`, `field_staff_3`), even though the importer now normalizes them internally into an iterable participant list.
 - Reruns update matching records in place, but there is no explicit policy for partial field changes beyond normal update behavior.
